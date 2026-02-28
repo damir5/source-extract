@@ -10,17 +10,30 @@ export async function extractSource(options: ExtractSourceOptions): Promise<Extr
   await Deno.writeTextFile(rawHtmlPath, rawHtml);
 
   const spaSignals = detectSpaSignals(rawHtml);
-  const rawDocument = await extractWithTrafilatura(options.source, options.outDir, rawHtmlPath);
-  const rawScore = scoreDocument(rawDocument);
+  let rawScore: number | null = null;
+  const candidates: SourceCandidate[] = [];
 
-  const candidates: SourceCandidate[] = [{
-    mode: options.source.startsWith("http") ? "raw-trafilatura" : "local-file",
-    document: rawDocument,
-    score: rawScore,
-    spaSignals,
-    rawHtmlPath,
-    renderedHtmlPath: null,
-  }];
+  try {
+    const rawDocument = await extractWithTrafilatura(
+      options.source,
+      options.outDir,
+      rawHtmlPath,
+    );
+    rawScore = scoreDocument(rawDocument);
+    candidates.push({
+      mode: options.source.startsWith("http") ? "raw-trafilatura" : "local-file",
+      document: rawDocument,
+      score: rawScore,
+      spaSignals,
+      rawHtmlPath,
+      renderedHtmlPath: null,
+    });
+  } catch (error) {
+    await Deno.writeTextFile(
+      join(options.outDir, "raw-error.log"),
+      error instanceof Error ? error.stack ?? error.message : String(error),
+    );
+  }
 
   if (
     shouldFallbackToRendered({
@@ -46,6 +59,10 @@ export async function extractSource(options: ExtractSourceOptions): Promise<Extr
         error instanceof Error ? error.stack ?? error.message : String(error),
       );
     }
+  }
+
+  if (candidates.length === 0) {
+    throw new Error("No extraction candidate succeeded");
   }
 
   const winner = [...candidates].sort((a, b) => b.score - a.score)[0];
