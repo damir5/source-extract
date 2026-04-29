@@ -13,3 +13,11 @@ Robust article extraction with a two-stage local pipeline:
 ```
 
 The command writes snapshots and extracted artifacts into `--out-dir` and prints JSON by default.
+
+## Install
+
+```bash
+ln -sf "$(pwd)/source-extract" ~/.local/bin/source-extract
+```
+
+The wrapper resolves its real location, so it works both from this directory and through a symlink.
